@@ -1,8 +1,14 @@
+#define GLFW_INCLUDE_NONE
 #include <GLFW/glfw3.h>
+#include <glad/glad.h>
 
+#include <array>
 #include <cstdio>
+#include <string>
+#include <vector>
 
-namespace {
+#include "renderer/renderer.h"
+#include "scene/obj_loader.h"
 
 void reportGlfwError(int errorCode, const char* description)
 {
@@ -13,8 +19,6 @@ void resizeFramebuffer(GLFWwindow*, int width, int height)
 {
     glViewport(0, 0, width, height);
 }
-
-} // namespace
 
 int main()
 {
@@ -30,7 +34,7 @@ int main()
     glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
     glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, GLFW_TRUE);
 
-    GLFWwindow* window = glfwCreateWindow(1280, 720, "test", nullptr, nullptr);
+    GLFWwindow* window = glfwCreateWindow(1280, 720, "main", nullptr, nullptr);
     if (window == nullptr) {
         std::fprintf(stderr, "Failed to create window.\n");
         glfwTerminate();
@@ -38,6 +42,13 @@ int main()
     }
 
     glfwMakeContextCurrent(window);
+    if (gladLoadGLLoader(reinterpret_cast<GLADloadproc>(glfwGetProcAddress)) == 0) {
+        std::fprintf(stderr, "Failed to load OpenGL functions.\n");
+        glfwDestroyWindow(window);
+        glfwTerminate();
+        return 1;
+    }
+
     glfwSwapInterval(1);
     glfwSetFramebufferSizeCallback(window, resizeFramebuffer);
 
@@ -46,19 +57,41 @@ int main()
     glfwGetFramebufferSize(window, &framebufferWidth, &framebufferHeight);
     glViewport(0, 0, framebufferWidth, framebufferHeight);
 
-    while (glfwWindowShouldClose(window) == GLFW_FALSE) {
-        if (glfwGetKey(window, GLFW_KEY_ESCAPE) == GLFW_PRESS) {
-            glfwSetWindowShouldClose(window, GLFW_TRUE);
+    const std::array<std::string, 3> modelPaths = {
+        std::string(ASSET_DIR) + "/bunny.obj",
+        std::string(ASSET_DIR) + "/lucy.obj",
+        std::string(ASSET_DIR) + "/tdsg.obj"
+    };
+    std::vector<Mesh> meshes(modelPaths.size());
+    for (std::size_t index = 0; index < modelPaths.size(); ++index) {
+        if (!loadObj(modelPaths[index], meshes[index])) {
+            glfwDestroyWindow(window);
+            glfwTerminate();
+            return 1;
         }
+    }
 
-        glClearColor(0.055F, 0.075F, 0.11F, 1.0F);
-        glClear(GL_COLOR_BUFFER_BIT);
+    int exitCode = 0;
+    {
+        Renderer renderer;
+        const std::string hdrPath = std::string(ASSET_DIR) + "/daytime.hdr";
+        if (!renderer.initialize(meshes, hdrPath)) {
+            exitCode = 1;
+        } else {
+            while (glfwWindowShouldClose(window) == GLFW_FALSE) {
+                if (glfwGetKey(window, GLFW_KEY_ESCAPE) == GLFW_PRESS) {
+                    glfwSetWindowShouldClose(window, GLFW_TRUE);
+                }
 
-        glfwSwapBuffers(window);
-        glfwPollEvents();
+                glfwGetFramebufferSize(window, &framebufferWidth, &framebufferHeight);
+                renderer.draw(framebufferWidth, framebufferHeight);
+                glfwSwapBuffers(window);
+                glfwPollEvents();
+            }
+        }
     }
 
     glfwDestroyWindow(window);
     glfwTerminate();
-    return 0;
+    return exitCode;
 }
