@@ -1,0 +1,6 @@
+{
+  "cmake.buildDirectory": "${workspaceFolder}/build/vscode",
+  "cmake.configureSettings": {
+    "CMAKE_TOOLCHAIN_FILE": "C:/Users/iwiwi/.vcpkg-clion/vcpkg/scripts/buildsystems/vcpkg.cmake"
+  }
+}
