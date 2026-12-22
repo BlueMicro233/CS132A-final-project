@@ -1,0 +1,166 @@
+#version 460 core
+layout (local_size_x = 8, local_size_y = 8) in;
+
+struct Triangle {
+    vec4 a;
+    vec4 b;
+    vec4 c;
+    vec4 albedo;
+};
+
+struct Ray {
+    vec3 origin;
+    vec3 direction;
+};
+
+layout (std430, binding = 0) readonly buffer TriangleBuffer {
+    Triangle triangles[];
+};
+
+layout (rgba8, binding = 0) writeonly uniform image2D outputImage;
+layout (binding = 0) uniform sampler2D environmentMap;
+
+uniform ivec2 outputSize;
+uniform mat4 inverseViewProjection;
+uniform vec3 cameraPosition;
+
+const float minimumRayDistance = 0.001;
+const float pi = 3.14159265359;
+
+bool intersectTriangle(Ray ray, Triangle triangle, float maximumDistance,
+                       out float hitDistance)
+{
+    vec3 a = triangle.a.xyz;
+    vec3 edgeOne = triangle.b.xyz - a;
+    vec3 edgeTwo = triangle.c.xyz - a;
+    vec3 perpendicular = cross(ray.direction, edgeTwo);
+    float determinant = dot(edgeOne, perpendicular);
+    if (abs(determinant) < 1.0e-8) {
+        return false;
+    }
+
+    float inverseDeterminant = 1.0 / determinant;
+    vec3 fromVertex = ray.origin - a;
+    float u = dot(fromVertex, perpendicular) * inverseDeterminant;
+    if (u < 0.0 || u > 1.0) {
+        return false;
+    }
+
+    vec3 crossValue = cross(fromVertex, edgeOne);
+    float v = dot(ray.direction, crossValue) * inverseDeterminant;
+    if (v < 0.0 || u + v > 1.0) {
+        return false;
+    }
+
+    hitDistance = dot(edgeTwo, crossValue) * inverseDeterminant;
+    return hitDistance >= minimumRayDistance && hitDistance <= maximumDistance;
+}
+
+bool traceClosest(Ray ray, out float closestDistance, out int closestTriangle)
+{
+    closestDistance = 1.0e30;
+    closestTriangle = 0;
+    bool found = false;
+
+    for (int triangleIndex = 0; triangleIndex < triangles.length(); ++triangleIndex) {
+        float hitDistance = 0.0;
+        if (intersectTriangle(ray, triangles[triangleIndex], closestDistance, hitDistance)) {
+            found = true;
+            closestDistance = hitDistance;
+            closestTriangle = triangleIndex;
+        }
+    }
+
+    return found;
+}
+
+bool traceAny(Ray ray)
+{
+    for (int triangleIndex = 0; triangleIndex < triangles.length(); ++triangleIndex) {
+        float hitDistance = 0.0;
+        if (intersectTriangle(ray, triangles[triangleIndex], 1.0e20, hitDistance)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+vec3 sampleEnvironment(vec3 direction)
+{
+    vec2 uv = vec2(
+        atan(direction.z, direction.x) / (2.0 * pi) + 0.5,
+        asin(clamp(direction.y, -1.0, 1.0)) / pi + 0.5
+    );
+    return textureLod(environmentMap, uv, 0.0).rgb;
+}
+
+vec3 environmentLighting(vec3 position, vec3 normal, ivec2 pixel)
+{
+    vec3 helper = abs(normal.z) < 0.999 ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0);
+    vec3 tangent = normalize(cross(helper, normal));
+    vec3 bitangent = cross(normal, tangent);
+    float rotation = fract(sin(dot(vec2(pixel), vec2(127.1, 311.7))) * 43758.5453);
+    vec3 radiance = vec3(0.0);
+
+    for (int sampleIndex = 0; sampleIndex < 16; ++sampleIndex) {
+        float radialPosition = (float(sampleIndex) + 0.5) / 16.0;
+        float angle = 2.0 * pi * fract(float(sampleIndex) * 0.61803398875 + rotation);
+        float radialDistance = sqrt(radialPosition);
+        float normalDistance = sqrt(1.0 - radialPosition);
+        vec3 direction = normalize(
+            tangent * (cos(angle) * radialDistance) +
+            bitangent * (sin(angle) * radialDistance) +
+            normal * normalDistance
+        );
+
+        Ray shadowRay;
+        shadowRay.origin = position + normal * 0.002;
+        shadowRay.direction = direction;
+        if (!traceAny(shadowRay)) {
+            radiance += sampleEnvironment(direction);
+        }
+    }
+
+    return radiance / 16.0;
+}
+
+vec3 displayColor(vec3 color)
+{
+    vec3 toneMapped = max(color, vec3(0.0)) / (max(color, vec3(0.0)) + vec3(1.0));
+    return pow(toneMapped, vec3(1.0 / 2.2));
+}
+
+void main()
+{
+    ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
+    if (pixel.x >= outputSize.x || pixel.y >= outputSize.y) {
+        return;
+    }
+
+    vec2 screenPosition = (vec2(pixel) + vec2(0.5)) / vec2(outputSize) * 2.0 - 1.0;
+    vec4 farPosition = inverseViewProjection * vec4(screenPosition, 1.0, 1.0);
+    farPosition /= farPosition.w;
+
+    Ray cameraRay;
+    cameraRay.origin = cameraPosition;
+    cameraRay.direction = normalize(farPosition.xyz - cameraPosition);
+
+    float hitDistance = 0.0;
+    int triangleIndex = 0;
+    vec3 color;
+    if (traceClosest(cameraRay, hitDistance, triangleIndex)) {
+        Triangle triangle = triangles[triangleIndex];
+        vec3 normal = normalize(cross(triangle.b.xyz - triangle.a.xyz,
+                                      triangle.c.xyz - triangle.a.xyz));
+        if (dot(normal, -cameraRay.direction) < 0.0) {
+            normal = -normal;
+        }
+        vec3 position = cameraRay.origin + cameraRay.direction * hitDistance;
+        color = triangle.albedo.rgb * environmentLighting(position, normal, pixel);
+    } else {
+        color = sampleEnvironment(cameraRay.direction);
+    }
+
+    imageStore(outputImage, pixel, vec4(displayColor(color), 1.0));
+}

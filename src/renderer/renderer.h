@@ -1,31 +1,33 @@
 #pragma once
 
+#include "../common/trace_backend.h"
 #include "../scene/mesh.h"
+#include "../scene/triangle.h"
 
 #include <glad/glad.h>
 
+#include <memory>
 #include <string>
 #include <vector>
 
 class Renderer {
 public:
+    Renderer(std::unique_ptr<TraceBackend> traceBackend);
     ~Renderer();
 
     bool initialize(const std::vector<Mesh>& meshes, const std::string& hdrPath);
-    void draw(int framebufferWidth, int framebufferHeight) const;
+    void draw(int framebufferWidth, int framebufferHeight);
+    bool setTraceBackend(std::unique_ptr<TraceBackend> traceBackend);
 
 private:
-    struct GpuMesh {
-        GLuint vertexArray = 0;
-        GLuint vertexBuffer = 0;
-        GLsizei vertexCount = 0;
-        glm::vec3 center{0.0F};
-        float largestExtent = 0.0F;
-    };
+    void resizeOutput(int width, int height);
 
-    GLuint objectProgram_ = 0;
-    GLuint backgroundProgram_ = 0;
-    GLuint backgroundVertexArray_ = 0;
+    std::unique_ptr<TraceBackend> traceBackend_;
+    std::vector<Triangle> sceneTriangles_;
+    GLuint presentProgram_ = 0;
+    GLuint presentVertexArray_ = 0;
     GLuint hdrTexture_ = 0;
-    std::vector<GpuMesh> meshes_;
+    GLuint outputTexture_ = 0;
+    int outputWidth_ = 0;
+    int outputHeight_ = 0;
 };

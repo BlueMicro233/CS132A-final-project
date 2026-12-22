@@ -4,9 +4,12 @@
 
 #include <array>
 #include <cstdio>
+#include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
+#include "acceleration/bruteforce.h"
 #include "renderer/renderer.h"
 #include "scene/obj_loader.h"
 
@@ -57,24 +60,27 @@ int main()
     glfwGetFramebufferSize(window, &framebufferWidth, &framebufferHeight);
     glViewport(0, 0, framebufferWidth, framebufferHeight);
 
-    const std::array<std::string, 3> modelPaths = {
+    std::array<std::string, 3> modelPaths = {
         std::string(ASSET_DIR) + "/bunny.obj",
         std::string(ASSET_DIR) + "/lucy.obj",
         std::string(ASSET_DIR) + "/tdsg.obj"
     };
-    std::vector<Mesh> meshes(modelPaths.size());
-    for (std::size_t index = 0; index < modelPaths.size(); ++index) {
-        if (!loadObj(modelPaths[index], meshes[index])) {
+    std::vector<Mesh> meshes;
+    meshes.reserve(modelPaths.size());
+    for (const std::string& modelPath : modelPaths) {
+        Mesh mesh;
+        if (!loadObj(modelPath, mesh)) {
             glfwDestroyWindow(window);
             glfwTerminate();
             return 1;
         }
+        meshes.push_back(std::move(mesh));
     }
 
     int exitCode = 0;
     {
-        Renderer renderer;
-        const std::string hdrPath = std::string(ASSET_DIR) + "/daytime.hdr";
+        Renderer renderer(std::make_unique<BruteForce>());
+        std::string hdrPath = std::string(ASSET_DIR) + "/daytime.hdr";
         if (!renderer.initialize(meshes, hdrPath)) {
             exitCode = 1;
         } else {

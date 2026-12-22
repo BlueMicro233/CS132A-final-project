@@ -27,8 +27,8 @@ bool loadObj(const std::string& path, Mesh& mesh)
 
     for (const tinyobj::shape_t& shape : shapes) {
         for (const tinyobj::index_t& index : shape.mesh.indices) {
-            const std::size_t vertexOffset = static_cast<std::size_t>(index.vertex_index) * 3;
-            const glm::vec3 position(
+            int vertexOffset = index.vertex_index * 3;
+            glm::vec3 position(
                 attributes.vertices[vertexOffset],
                 attributes.vertices[vertexOffset + 1],
                 attributes.vertices[vertexOffset + 2]);
@@ -40,7 +40,7 @@ bool loadObj(const std::string& path, Mesh& mesh)
     }
 
     mesh.center = (minimum + maximum) * 0.5F;
-    const glm::vec3 extent = maximum - minimum;
+    glm::vec3 extent = maximum - minimum;
     mesh.largestExtent = std::max({extent.x, extent.y, extent.z});
     return true;
 }

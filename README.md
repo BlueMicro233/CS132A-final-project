@@ -1,6 +1,19 @@
 # CS132A-final-project
 
-当前渲染器读取 `assets/bunny.obj`、`assets/lucy.obj`、`assets/tdsg.obj` 和`assets/daytime.hdr`，将三个模型并排以纯色绘制，并用 HDR 图像作为背景。
+## TODO
+- [x] 基本 GL 环境
+- [x] obj 加载
+- [ ] BVH 加速结构
+  - [ ] 中点法
+  - [ ] SAH
+- [ ] 实时 as 方案切换
+- [x] compute shader 路径追踪
+  - [x] w/ brute-force 遍历
+  - [ ] w/ BVH 遍历 
+- [ ] UI
+- [ ] 其它小功能
+  - [ ] 键鼠控制
+  - [ ] 统计信息
 
 ## 构建
 
