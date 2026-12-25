@@ -18,4 +18,10 @@ public:
 
     bool initialize(const std::vector<Triangle>& triangles) override;
     void dispatch(const TraceFrame& frame) override;
+private:
+    std::vector<BvhNode> nodes_;
+    std::vector<triangle> triangles_;
+    GLuint nodeBuffer_ = 0;
+    GLuint triangleBuffer_ 0;
+    GLuint computeProgram_ = 0;
 };

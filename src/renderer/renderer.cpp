@@ -132,6 +132,7 @@ void Renderer::draw(int framebufferWidth, int framebufferHeight)
     glm::mat4 inverseViewProjection = glm::inverse(projection * view);
 
     resizeOutput(framebufferWidth, framebufferHeight);
+
     TraceFrame frame{
         framebufferWidth,
         framebufferHeight,
@@ -140,6 +141,7 @@ void Renderer::draw(int framebufferWidth, int framebufferHeight)
         hdrTexture_,
         outputTexture_
     };
+
     traceBackend_->dispatch(frame);
 
     glViewport(0, 0, framebufferWidth, framebufferHeight);

@@ -5,7 +5,7 @@
 BruteForce::~BruteForce()
 {
     glDeleteBuffers(1, &triangleBuffer_);
-    glDeleteProgram(computeProgram_);
+    glDeleteShader(computeProgram_);
 }
 
 bool BruteForce::initialize(const std::vector<Triangle>& triangles)
